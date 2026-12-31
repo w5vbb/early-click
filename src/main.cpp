@@ -9,6 +9,8 @@ static bool g_ghostDied = false;
 struct Pending { int ticks; bool down; };
 static std::deque<Pending> g_queue;   // delayed inputs, in order
 
+static CCLabelBMFont* g_label = nullptr;
+
 static void clearState() { g_queue.clear(); }
 
 class $modify(SimPlayLayer, PlayLayer) {
@@ -17,12 +19,17 @@ class $modify(SimPlayLayer, PlayLayer) {
         PlayLayer::destroyPlayer(p, obj);
     }
     void resetLevel() { clearState(); PlayLayer::resetLevel(); }
-    void onQuit() { clearState(); g_ghost = nullptr; PlayLayer::onQuit(); }
+    void onQuit() { clearState(); g_ghost = nullptr; g_label = nullptr; PlayLayer::onQuit(); }
     void setupHasCompleted() {
         PlayLayer::setupHasCompleted();
         g_ghost = PlayerObject::create(1, 1, this, m_objectLayer, true);
         g_ghost->setVisible(false);
         m_objectLayer->addChild(g_ghost);
+        g_label = CCLabelBMFont::create("Early Click on", "bigFont.fnt");
+        g_label->setAnchorPoint({0.f, 0.f});
+        g_label->setPosition({5.f, 5.f});
+        g_label->setScale(0.35f);
+        this->addChild(g_label, 1000);
     }
 };
 
@@ -87,6 +94,12 @@ class $modify(SimLayer, GJBaseGameLayer) {
             if (d > bestLife) break;
             int life = survival(m_player1, down, d, look);
             if (life > bestLife) { best = d; bestLife = life; }
+        }
+
+        if (g_label) {
+            auto text = fmt::format("{}: held {} frames{}", down ? "press" : "release",
+                best, bestLife < look ? " (still dies)" : "");
+            g_label->setString(text.c_str());
         }
 
         if (best == 0) GJBaseGameLayer::handleButton(down, button, isPlayer1);
